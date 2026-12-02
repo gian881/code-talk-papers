@@ -69,3 +69,27 @@ o plano previa 40 respostas (16 existentes + 24 gravadas por voz). o piloto usou
 - só 5 respostas parciais; o IC do kappa é largo.
 - 3 rótulos do aluno diferem do rótulo pretendido por quem escreveu (`cond-05`, `vet-05` e `vet-06`).
 - mede concordância com o rótulo humano, não retenção de conhecimento.
+
+## 5 · mudança de métrica depois do piloto
+
+**esta seção é posterior ao piloto.** o §1 (κ de Cohen, limiar 0,41) foi fixado antes e continua no histórico; a mudança abaixo foi feita depois de os resultados do §4 existirem.
+
+- métrica nova: α de Krippendorff (nominal), com IC 95% por bootstrap (2000 reamostragens, semente 0).
+- motivo da mudança: o artigo da NYU (§3) reporta o α, e o κ e o α são métricas diferentes; passar a usar o α deixa os números na mesma métrica.
+- limiar novo: **α ≥ 0,800**, escolhido depois de ver os resultados do §4. motivo (do aluno): 0.8 seguindo Krippendorff (2004, p. 241), que estabelece esse valor como referência para considerar os dados suficientemente confiáveis. observação: os cortes de Krippendorff são para confiabilidade entre codificadores em análise de conteúdo; aqui comparam um juiz de LLM com um humano.
+- regra de leitura, a mesma do §1: IC 95% todo acima do limiar = passou; todo abaixo = caiu; cruzando = inconclusivo.
+
+script: `experiments/pilot_alpha.py` (repositório `prova-do-meu-codigo`); tabela colada como saiu, n = 24.
+
+| par                          |    α | IC 95%       | veredito (limiar 0,800) |
+| :--------------------------- | ---: | :----------- | :---------------------- |
+| humano × Laya                | 0.18 | -0.21 a 0.52 | caiu                    |
+| humano × Qwen3-8B            | 0.81 | 0.57 a 1.00  | inconclusivo            |
+| Laya × Qwen3-8B (par da NYU) | 0.09 | -0.26 a 0.42 | caiu                    |
+
+leitura:
+
+- com o α e o limiar 0,800, o Qwen3-8B deixa de "passar" e fica inconclusivo; com o κ e o limiar 0,41 (§4), passava. o ponto (0,81) é o mesmo nas duas métricas; muda o limiar e a regra do IC.
+- o α contra o humano fica próximo do κ (§4): Laya 0,18 contra 0,27; Qwen 0,81 contra 0,81.
+- a última linha é o par comparável ao da NYU (LLM contra LLM): 0,09 contra 0,83 e 0,95 deles. a NYU usou 3 LLMs; aqui são 2 modelos locais pequenos, um deles sem ajuste. não é comparação entre sistemas equivalentes.
+- as limitações do §4.2 valem para esta tabela.
