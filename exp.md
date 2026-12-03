@@ -149,7 +149,42 @@ leitura:
 
 script: `experiments/run_mohler_judges.py` (repositório `code-talk`), rodado com `uv run python experiments/run_mohler_judges.py <mohler_cleaned_oe.json>`.
 
-[a fazer: tabela colada como saiu, depois de rodar]
+resultado rodado em 02/12/2026, 513 respostas em 5 min 28 s no desktop do aluno; tabela colada como saiu.
+
+```text
+n = 513 respostas; por classe: {'certo': 171, 'parcial': 171, 'errado': 171}; semente 0
+```
+
+| par               |  acerto | kappa (IC 95%)     |    α | IC 95% do α | veredito (α ≥ 0,800) |
+| :---------------- | ------: | :----------------- | ---: | :---------- | :------------------- |
+| humano × Laya     | 241/513 | 0.20 (0.15 a 0.27) | 0.19 | 0.13 a 0.25 | caiu                 |
+| humano × Qwen3-8B | 352/513 | 0.53 (0.47 a 0.59) | 0.52 | 0.46 a 0.59 | caiu                 |
+| Laya × Qwen3-8B   | 224/513 | 0.20 (0.15 a 0.25) | 0.15 | 0.09 a 0.21 | caiu                 |
+
+matriz da Laya (linhas: humano; colunas: juiz):
+
+|         | certo | parcial | errado |
+| :------ | ----: | ------: | -----: |
+| certo   |   108 |      20 |     43 |
+| parcial |    77 |      32 |     62 |
+| errado  |    44 |      26 |    101 |
+
+matriz do Qwen3-8B (linhas: humano; colunas: juiz):
+
+|         | certo | parcial | errado |
+| :------ | ----: | ------: | -----: |
+| certo   |   126 |      44 |      1 |
+| parcial |    20 |     125 |     26 |
+| errado  |     0 |      70 |    101 |
+
+leitura:
+
+- pela regra fixada neste §7 (α ≥ 0,800), os dois juízes **caíram**: o IC inteiro de cada um fica abaixo de 0,800.
+- o Qwen3-8B (α 0,52) concorda bem mais com os avaliadores humanos que a Laya (α 0,19); a Laya acertou 241 de 513 (47%), e com 3 classes equilibradas o acaso daria cerca de 33%.
+- o resultado do Qwen3-8B é pior que no piloto sintético (§5: α 0,81, 21 de 24); o piloto usou respostas escritas por um LLM, esta base usa alunos reais.
+- o κ do Qwen3-8B (0,53; IC 0,47 a 0,59) fica inteiro acima de 0,41, o limiar do §1; com a regra original (κ ≥ 0,41), ele passaria. a regra deste §7 é a do §5 (α ≥ 0,800), e é ela que vale aqui.
+- o Qwen3-8B quase não erra nos extremos: marcou como errado 1 resposta certa e como certo 0 respostas erradas; a maior confusão é chamar de parcial 70 respostas erradas e 44 certas.
+- a Laya confunde os extremos: 43 respostas certas viraram erradas e 44 erradas viraram certas.
 
 ### 7.4 · limitações previstas
 
@@ -158,3 +193,29 @@ script: `experiments/run_mohler_judges.py` (repositório `code-talk`), rodado co
 - a amostra é equilibrada, então não reflete a proporção da base (metade das respostas é nota 5,0).
 - o Qwen3-8B foi testado antes com o mesmo prompt no piloto (§4); o prompt não foi ajustado para esta base.
 - mede concordância com os avaliadores humanos, não retenção de conhecimento.
+
+## 8 · próximo experimento (plano, não regra): ajustar a Laya com a base Mohler
+
+**isto é um plano.** nada foi treinado nem medido. a hipótese, os cortes e o limiar serão fixados num commit **antes** de treinar, como nos §1 e §7.
+
+### 8.1 · o que se sabe
+
+- o §7 mostrou a Laya sem ajuste perto do acaso em alunos reais (α 0,19; acerto 241 de 513, contra cerca de 33% esperado ao acaso em 3 classes equilibradas).
+- o pacote `laya` (versão 0.4.35, instalada) traz o comando `laya-train`, com as opções `--data`, `--eval`, `--base`, `--epochs`, `--freeze-encoder`, `--device` e `--dry-run`.
+- Firecrawl (blog "Fine-tune Laya"), outra tarefa (relevância de resultados de busca): 2.380 pares de treino e 600 de teste separados por consulta, 4 épocas, 98,5 min em um MacBook com 48 GB (pico de 21,4 GB); acerto de 44,0% para 68,7%, com a maior parte do ganho na 1ª época; a confiança ficou super-confiante, no teto de temperatura.
+
+### 8.2 · riscos a tratar antes de treinar
+
+- **vazamento por pergunta:** a mesma pergunta aparece com muitos alunos. a divisão treino e teste tem de ser **por pergunta** (perguntas inteiras só para teste), não por resposta. as 513 respostas do §7 não servem de teste limpo, porque as perguntas delas também estão no resto da base.
+- **idioma:** a base é em inglês e o app usa o checkpoint multilíngue, em português. a transferência é uma pergunta em aberto (não verificada). alternativas: traduzir a base (a tradução adiciona ruído, a declarar) ou usar a PT_ASAG (português, mas biologia do 8º ano).
+- **domínio:** estruturas de dados em C++, não Python.
+- **confiança:** o limiar de 60% do app (revisão do professor) usa a confiança da Laya; medir se ela separa acertos de erros antes de confiar nela.
+- **hardware:** o PyTorch do projeto é só de CPU (2.15.0+cpu); a RTX 5060 de 8 GB exigiria o PyTorch com CUDA (instalação) e o pico de memória do treino não foi medido nesta máquina.
+
+### 8.3 · esboço
+
+1. dividir a base por pergunta (por exemplo, 60 perguntas para treino e 19 para teste; números a decidir).
+2. conferir o que o `laya-train` aceita (`--dry-run`), inclusive se `--base` aceita o checkpoint multilíngue.
+3. fixar a regra (cortes, métrica, limiar, semente) num commit antes de treinar.
+4. treinar na parte de treino; testar nas perguntas separadas, contra a Laya sem ajuste e o Qwen3-8B.
+5. declarar no resultado o idioma, o domínio e o tamanho do treino.
