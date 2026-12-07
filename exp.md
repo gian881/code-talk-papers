@@ -219,3 +219,40 @@ leitura:
 3. fixar a regra (cortes, métrica, limiar, semente) num commit antes de treinar.
 4. treinar na parte de treino; testar nas perguntas separadas, contra a Laya sem ajuste e o Qwen3-8B.
 5. declarar no resultado o idioma, o domínio e o tamanho do treino.
+
+## 9 · terceiro teste: Laya ajustada em perguntas que ela não viu (regra fixada antes de treinar)
+
+**esta regra é escrita antes de treinar e de medir.** o aluno decidiu ajustar a Laya depois de ver o resultado do §7 (Laya sem ajuste: α 0,19); isso fica declarado.
+
+### 9.1 · hipótese
+
+a Laya ajustada com respostas de perguntas de treino concorda mais com os avaliadores humanos, em perguntas que nunca viu, do que a Laya sem ajuste.
+
+### 9.2 · dados e divisão
+
+- base e rótulos: os do §7 (Mohler, nota média dos 2 avaliadores; errado até 2,0 · parcial de 2,5 a 4,5 · certo só 5,0).
+- divisão **por pergunta**, não por resposta (a mesma pergunta aparece com muitos alunos), com semente 0: 62 perguntas de treino e 19 de teste.
+- treino: 1.739 respostas (868 certo, 756 parcial, 115 errado), na distribuição natural, sem equilibrar.
+- teste: 534 respostas das 19 perguntas separadas (253 certo, 225 parcial, 56 errado); amostra equilibrada de 56 de cada classe (todas as erradas), 168 respostas.
+- impressão digital das perguntas de teste (SHA-256, 16 primeiros caracteres): `8d87b345e2b0da52`.
+- scripts: `experiments/split_mohler.py` e `experiments/build_laya_data.py` (repositório `code-talk`); os rótulos do treino não incluem nenhuma resposta das perguntas de teste.
+
+### 9.3 · treino
+
+- base: o checkpoint multilíngue da Laya que o app usa; comando `laya-train` (pacote `laya` 0.4.35), 4 épocas (padrão), semente 0, em ambiente separado do app.
+- as demais opções (tamanho de lote, GPU ou CPU, encoder congelado ou não) dependem da memória da máquina e serão **registradas no resultado**, como foram usadas.
+
+### 9.4 · como se mede
+
+- juízes na mesma amostra de 168 respostas: Laya sem ajuste, Laya ajustada e Qwen3-8B (prompt do piloto, sem mudança).
+- métrica e limiar: os do §5, α de Krippendorff nominal com IC 95% por bootstrap (2000 reamostragens, semente 0), **α ≥ 0,800**; passou, caiu e inconclusivo pela mesma regra do IC.
+- também se reportam o acerto e a matriz de confusão de cada juiz.
+- decisão do aluno para a demo de 09/12: se a Laya ajustada tiver α menor que o Qwen3-8B, a demo usa o Qwen3-8B como juiz.
+
+### 9.5 · limitações previstas
+
+- o treino e o teste são em inglês, de estruturas de dados em C++; o app, na demo, funciona em português. o desempenho em português não é medido aqui e será medido à parte, com respostas gravadas pelo aluno.
+- a amostra de teste é pequena (168), então o IC é largo.
+- o limiar 0,800 foi escolhido pelo aluno depois do piloto (§5) e é exigente para esta tarefa.
+- o Qwen3-8B é o mesmo do §7; só a Laya é treinada.
+- mede concordância com os avaliadores humanos, não retenção de conhecimento.
